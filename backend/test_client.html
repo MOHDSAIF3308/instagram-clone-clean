@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Backend Tester</title>
+
+    <!-- FIXED: Correct Socket.IO CDN -->
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+
+    <style>
+        body { font-family: sans-serif; padding: 20px; max-width: 800px; margin: 0 auto; background: #f4f4f4; }
+        .section { background: white; padding: 20px; margin-bottom: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        h2 { margin-top: 0; color: #333; }
+        input { padding: 8px; margin: 5px 0; width: 100%; box-sizing: border-box; }
+        button { padding: 8px 16px; background: #0095f6; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        button:hover { background: #007bb5; }
+        #logs { background: #333; color: #0f0; padding: 10px; height: 150px; overflow-y: auto; font-family: monospace; }
+        .status { font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>Instagram Clone Backend Tester</h1>
+    
+    <div class="section">
+        <h2>1. Authentication</h2>
+        <input type="text" id="regUser" placeholder="Username">
+        <input type="email" id="regEmail" placeholder="Email">
+        <input type="password" id="regPass" placeholder="Password">
+        <label>Profile Pic: <input type="file" id="regPfp" accept="image/*"></label>
+        <button onclick="register()">Register New User</button>
+        <hr>
+        <input type="text" id="loginId" placeholder="Username or Email">
+        <input type="password" id="loginPass" placeholder="Password">
+        <button onclick="login()">Login</button>
+        <p>Status: <span id="authStatus" class="status">Not Logged In</span></p>
+        <p>Token: <span id="tokenDisplay" style="font-size: 10px; color: gray;">...</span></p>
+    </div>
+
+    <div class="section">
+        <h2>2. Posts & Feed</h2>
+        <input type="text" id="postCaption" placeholder="Caption">
+        <input type="file" id="postFile">
+        <button onclick="createPost()">Create Post</button>
+        <button onclick="getFeed()">Get Feed</button>
+        <div id="feedDisplay"></div>
+    </div>
+
+    <div class="section">
+        <h2>3. Search & Follow</h2>
+        <input type="text" id="searchQuery" placeholder="Search Username">
+        <button onclick="searchUsers()">Search</button>
+        <div id="searchResults"></div>
+    </div>
+
+    <div class="section">
+        <h2>4. Chat (Socket.io)</h2>
+        <input type="text" id="receiverId" placeholder="Receiver User ID">
+        <input type="text" id="messageText" placeholder="Message">
+        <button onclick="sendMessage()">Send</button>
+        <div id="chatLogs"></div>
+    </div>
+
+    <div id="logs"></div>
+
+    <script>
+        const API_URL = 'http://localhost:5000/api';
+        let authToken = '';
+        let userId = '';
+        let socket;
+
+        function log(msg) {
+            const logs = document.getElementById('logs');
+            logs.innerHTML += `<div>${new Date().toLocaleTimeString()} - ${msg}</div>`;
+            logs.scrollTop = logs.scrollHeight;
+        }
+
+        async function register() {
+            const username = document.getElementById('regUser').value;
+            const email = document.getElementById('regEmail').value;
+            const password = document.getElementById('regPass').value;
+            const pfp = document.getElementById('regPfp').files[0];
+
+            if (!username || !email || !password) return alert("Please fill all fields");
+
+            const formData = new FormData();
+            formData.append('username', username);
+            formData.append('email', email);
+            formData.append('password', password);
+            if (pfp) {
+                formData.append('profilePic', pfp);
+            }
+
+            try {
+                const res = await fetch(`${API_URL}/auth/register`, {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await res.json();
+                
+                if (res.ok) {
+                    log("Registration Successful: " + JSON.stringify(data));
+                    authToken = data.token;
+                    userId = data.user._id;
+                    document.getElementById('authStatus').innerText = `Registered & Logged in as ${data.user.username}`;
+                    connectSocket();
+                } else {
+                    log("Registration Failed: " + data.error);
+                }
+            } catch (e) { log("Error: " + e); }
+        }
+
+        async function login() {
+            const identifier = document.getElementById('loginId').value;
+            const password = document.getElementById('loginPass').value;
+
+            try {
+                const res = await fetch(`${API_URL}/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ identifier, password })
+                });
+                const data = await res.json();
+                
+                if (res.ok) {
+                    authToken = data.token;
+                    userId = data.user._id;
+                    document.getElementById('authStatus').innerText = `Logged in as ${data.user.username}`;
+                    document.getElementById('tokenDisplay').innerText = authToken.substring(0, 20) + "...";
+                    connectSocket();
+                    log("Login Successful");
+                } else {
+                    log("Login Failed: " + data.error);
+                }
+            } catch (e) { log("Error: " + e); }
+        }
+
+        async function createPost() {
+            if (!authToken) return alert("Login first");
+            const caption = document.getElementById('postCaption').value;
+            const file = document.getElementById('postFile').files[0];
+            
+            const formData = new FormData();
+            formData.append('caption', caption);
+            formData.append('type', 'image');
+            if (file) formData.append('file', file);
+
+            try {
+                const res = await fetch(`${API_URL}/posts`, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${authToken}` },
+                    body: formData
+                });
+                const data = await res.json();
+                log("Post Created: " + JSON.stringify(data));
+            } catch (e) { log("Error: " + e); }
+        }
+
+        async function getFeed() {
+            const res = await fetch(`${API_URL}/posts`);
+            const data = await res.json();
+            log(`Fetched ${data.length} posts`);
+        }
+
+        async function searchUsers() {
+            const query = document.getElementById('searchQuery').value;
+            const res = await fetch(`${API_URL}/users/search?username=${query}`);
+            const data = await res.json();
+            
+            const div = document.getElementById('searchResults');
+            div.innerHTML = data.map(u => 
+                `<div style="margin:5px; padding:5px; border:1px solid #eee;">
+                    ${u.username} (${u._id}) 
+                    <button onclick="follow('${u._id}')">Follow</button>
+                 </div>`
+            ).join('');
+        }
+
+        async function follow(id) {
+            if (!authToken) return alert("Login first");
+            const res = await fetch(`${API_URL}/users/${id}/follow`, {
+                method: 'PUT',
+                headers: { 
+                    'Authorization': `Bearer ${authToken}`,
+                    'Content-Type': 'application/json' 
+                }
+            });
+            const data = await res.json();
+            log(JSON.stringify(data));
+        }
+
+        function connectSocket() {
+            if (typeof io === 'undefined') {
+                return log("Error: Socket.io not loaded.");
+            }
+            socket = io('http://localhost:5000');
+            socket.emit('join_room', userId);
+            
+            socket.on('receive_message', (data) => {
+                log(`Message from ${data.senderId}: ${data.message}`);
+            });
+            log("Socket Connected");
+        }
+
+        function sendMessage() {
+            if (!socket) return alert("Not connected. Please login first.");
+            
+            const receiverId = document.getElementById('receiverId').value;
+            const message = document.getElementById('messageText').value;
+            
+            socket.emit('send_message', {
+                senderId: userId,
+                receiverId: receiverId,
+                message: message
+            });
+            log(`Sent: ${message}`);
+        }
+    </script>
+</body>
+</html>
