@@ -6,11 +6,37 @@ const auth = require('../middleware/auth');
 router.get('/search', async (req, res) => {
     const query = req.query.username;
     try {
-        // Return followers so frontend knows if we already follow them
         const users = await User.find({
             username: { $regex: query, $options: "i" }
         }).select("username profilePic _id followers");
         res.json(users);
+    } catch (err) { res.status(500).json(err); }
+});
+
+// Get Suggested Users (NEW)
+router.get('/suggested', auth, async (req, res) => {
+    try {
+        const currentUser = await User.findById(req.user.id);
+        const following = currentUser.following;
+        
+        // Find users not followed by current user, excluding self
+        const suggestedUsers = await User.find({
+            _id: { $nin: [...following, req.user.id] }
+        })
+        .select("username profilePic _id followers")
+        .limit(10);
+        
+        res.json(suggestedUsers);
+    } catch (err) { res.status(500).json(err); }
+});
+
+// Get User Profile (NEW)
+router.get('/:id', auth, async (req, res) => {
+    try {
+        const user = await User.findById(req.params.id)
+            .select("username profilePic followers following");
+        if (!user) return res.status(404).json({ error: "User not found" });
+        res.json(user);
     } catch (err) { res.status(500).json(err); }
 });
 

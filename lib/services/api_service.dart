@@ -6,11 +6,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 class ApiService {
-  static const String _computerIp = "192.168.0.100"; // ⚠️ CHECK YOUR IP
+  static const String _computerIp = "192.168.0.104"; // ⚠️ UPDATE YOUR IP
   static const Duration _timeout = Duration(seconds: 20);
 
   static String get baseUrl {
-    if (kIsWeb) return "[http://127.0.0.1:5000/api](http://127.0.0.1:5000/api)";
+    if (kIsWeb) return "http://127.0.0.1:5000/api";
     return "http://$_computerIp:5000/api";
   }
 
@@ -127,6 +127,7 @@ class ApiService {
     } catch (e) { return false; }
   }
 
+  // --- STORIES ---
   static Future<List<dynamic>> getStories() async {
     try {
       final res = await http.get(Uri.parse('$baseUrl/stories'), headers: await getHeaders());
@@ -144,5 +145,47 @@ class ApiService {
       var res = await request.send();
       return res.statusCode == 201;
     } catch (e) { return false; }
+  }
+
+  // --- REELS (NEW) ---
+  static Future<List<dynamic>> getReels() async {
+    try {
+      final res = await http.get(Uri.parse('$baseUrl/posts?type=video')).timeout(_timeout);
+      final allPosts = jsonDecode(res.body) as List;
+      // Filter only video posts for reels
+      return allPosts.where((post) => post['mediaType'] == 'video').toList();
+    } catch (e) {
+      print('Error fetching reels: $e');
+      return [];
+    }
+  }
+
+  // --- USER PROFILE ---
+  static Future<Map<String, dynamic>?> getUserProfile(String userId) async {
+    try {
+      final res = await http.get(
+          Uri.parse('$baseUrl/users/$userId'),
+          headers: await getHeaders()
+      ).timeout(_timeout);
+      if (res.statusCode == 200) return jsonDecode(res.body);
+      return null;
+    } catch (e) {
+      print('Error fetching user profile: $e');
+      return null;
+    }
+  }
+
+  // --- SUGGESTED USERS ---
+  static Future<List<dynamic>> getSuggestedUsers() async {
+    try {
+      final res = await http.get(
+          Uri.parse('$baseUrl/users/suggested'),
+          headers: await getHeaders()
+      ).timeout(_timeout);
+      return jsonDecode(res.body);
+    } catch (e) {
+      print('Error fetching suggested users: $e');
+      return [];
+    }
   }
 }

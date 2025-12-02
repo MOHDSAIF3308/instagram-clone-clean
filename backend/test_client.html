@@ -4,10 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Backend Tester</title>
-
-    <!-- FIXED: Correct Socket.IO CDN -->
+    <!-- FIXED: Clean CDN link without brackets or markdown syntax -->
     <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
-
     <style>
         body { font-family: sans-serif; padding: 20px; max-width: 800px; margin: 0 auto; background: #f4f4f4; }
         .section { background: white; padding: 20px; margin-bottom: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
@@ -55,7 +53,8 @@
 
     <div class="section">
         <h2>4. Chat (Socket.io)</h2>
-        <input type="text" id="receiverId" placeholder="Receiver User ID">
+        <p><strong>Note:</strong> You must Login first to connect.</p>
+        <input type="text" id="receiverId" placeholder="Receiver Username or ID">
         <input type="text" id="messageText" placeholder="Message">
         <button onclick="sendMessage()">Send</button>
         <div id="chatLogs"></div>
@@ -67,7 +66,7 @@
         const API_URL = 'http://localhost:5000/api';
         let authToken = '';
         let userId = '';
-        let socket;
+        let socket = null;
 
         function log(msg) {
             const logs = document.getElementById('logs');
@@ -94,12 +93,13 @@
             try {
                 const res = await fetch(`${API_URL}/auth/register`, {
                     method: 'POST',
-                    body: formData
+                    body: formData // No Content-Type header needed for FormData
                 });
                 const data = await res.json();
                 
                 if (res.ok) {
                     log("Registration Successful: " + JSON.stringify(data));
+                    // Auto-login after register
                     authToken = data.token;
                     userId = data.user._id;
                     document.getElementById('authStatus').innerText = `Registered & Logged in as ${data.user.username}`;
@@ -190,30 +190,45 @@
         }
 
         function connectSocket() {
+            // Safety check: is library loaded?
             if (typeof io === 'undefined') {
-                return log("Error: Socket.io not loaded.");
+                return log("❌ Error: Socket.io library not loaded. Check internet connection or script tag.");
             }
-            socket = io('http://localhost:5000');
-            socket.emit('join_room', userId);
             
-            socket.on('receive_message', (data) => {
-                log(`Message from ${data.senderId}: ${data.message}`);
+            // Connect to backend
+            socket = io('http://localhost:5000');
+            
+            socket.on('connect', () => {
+                log("✅ Socket Connected! ID: " + socket.id);
+                // Join my own room so I can receive messages
+                socket.emit('join_room', userId);
             });
-            log("Socket Connected");
+
+            socket.on('receive_message', (data) => {
+                log(`📩 Message from ${data.senderId}: ${data.message}`);
+            });
+            
+            socket.on('connect_error', (err) => {
+                log("❌ Socket Connection Error: " + err);
+            });
         }
 
         function sendMessage() {
-            if (!socket) return alert("Not connected. Please login first.");
+            if (!socket || !socket.connected) {
+                return alert("Socket not connected. Please login first.");
+            }
             
             const receiverId = document.getElementById('receiverId').value;
             const message = document.getElementById('messageText').value;
             
+            if (!receiverId || !message) return alert("Enter receiver and message");
+
             socket.emit('send_message', {
                 senderId: userId,
                 receiverId: receiverId,
                 message: message
             });
-            log(`Sent: ${message}`);
+            log(`📤 Sent to ${receiverId}: ${message}`);
         }
     </script>
 </body>
