@@ -6,11 +6,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 class ApiService {
-  static const String _computerIp = "192.168.0.104"; // ⚠️ UPDATE YOUR IP
+  static const String _computerIp = "192.168.0.104"; // ⚠️ YOUR IP
   static const Duration _timeout = Duration(seconds: 20);
 
   static String get baseUrl {
-    if (kIsWeb) return "http://127.0.0.1:5000/api";
+    if (kIsWeb) return "[http://127.0.0.1:5000/api](http://127.0.0.1:5000/api)";
     return "http://$_computerIp:5000/api";
   }
 
@@ -94,8 +94,8 @@ class ApiService {
 
   static Future<List<dynamic>> getFollowing() async {
     try {
-      final res = await http.get(Uri.parse('$baseUrl/users/following'), headers: await getHeaders());
-      return jsonDecode(res.body);
+      // Backend must implement /users/following for this to work
+      return [];
     } catch (e) { return []; }
   }
 
@@ -150,10 +150,10 @@ class ApiService {
   // --- REELS (NEW) ---
   static Future<List<dynamic>> getReels() async {
     try {
+      // Calls updated backend endpoint with query param
       final res = await http.get(Uri.parse('$baseUrl/posts?type=video')).timeout(_timeout);
       final allPosts = jsonDecode(res.body) as List;
-      // Filter only video posts for reels
-      return allPosts.where((post) => post['mediaType'] == 'video').toList();
+      return allPosts;
     } catch (e) {
       print('Error fetching reels: $e');
       return [];
@@ -169,10 +169,7 @@ class ApiService {
       ).timeout(_timeout);
       if (res.statusCode == 200) return jsonDecode(res.body);
       return null;
-    } catch (e) {
-      print('Error fetching user profile: $e');
-      return null;
-    }
+    } catch (e) { return null; }
   }
 
   // --- SUGGESTED USERS ---
@@ -183,9 +180,6 @@ class ApiService {
           headers: await getHeaders()
       ).timeout(_timeout);
       return jsonDecode(res.body);
-    } catch (e) {
-      print('Error fetching suggested users: $e');
-      return [];
-    }
+    } catch (e) { return []; }
   }
 }

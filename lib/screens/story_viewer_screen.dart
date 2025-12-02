@@ -23,7 +23,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> with SingleTicker
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
-    _progressController = AnimationController(vsync: this, duration: Duration(seconds: 5));
+    _progressController = AnimationController(vsync: this, duration: Duration(seconds: 40));
     _loadStory();
   }
 
@@ -53,7 +53,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> with SingleTicker
           }
         });
     } else {
-      _progressController.duration = Duration(seconds: 5);
+      _progressController.duration = Duration(seconds: 40);
       _progressController.forward();
     }
 

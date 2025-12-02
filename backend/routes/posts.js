@@ -5,15 +5,13 @@ const upload = multer({ storage });
 const Post = require('../models/Post');
 const auth = require('../middleware/auth');
 
-// ... (Keep Create, Get Feed, Like routes from V10) ...
-
-// Create Post
+// 1. Create Post
 router.post('/', auth, upload.single('file'), async (req, res) => {
     try {
         const newPost = new Post({
             user: req.user.id,
             mediaUrl: req.file.path,
-            mediaType: req.body.type,
+            mediaType: req.body.type, // 'image' or 'video'
             caption: req.body.caption
         });
         await newPost.save();
@@ -21,18 +19,22 @@ router.post('/', auth, upload.single('file'), async (req, res) => {
     } catch (err) { res.status(500).json(err); }
 });
 
-// Get Feed
+// 2. Get Feed (Dynamic: Handles Images OR Videos)
+// Usage: GET /api/posts?type=video (for Reels) or GET /api/posts (defaults to image)
 router.get('/', async (req, res) => {
     try {
-        const posts = await Post.find({ mediaType: 'image' })
+        const type = req.query.type || 'image'; // Default to image if not specified
+        
+        const posts = await Post.find({ mediaType: type })
             .populate('user', 'username profilePic')
-            .populate('comments.user', 'username profilePic') // Populate comments
+            .populate('comments.user', 'username profilePic')
             .sort({ createdAt: -1 });
+            
         res.json(posts);
     } catch (err) { res.status(500).json(err); }
 });
 
-// Like
+// 3. Like Post
 router.put('/:id/like', auth, async (req, res) => {
     try {
         const post = await Post.findById(req.params.id);
@@ -45,7 +47,7 @@ router.put('/:id/like', auth, async (req, res) => {
     } catch (err) { res.status(500).json(err); }
 });
 
-// NEW: Add Comment
+// 4. Add Comment
 router.post('/:id/comment', auth, async (req, res) => {
     try {
         const post = await Post.findById(req.params.id);

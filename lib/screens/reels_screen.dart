@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
+import 'package:chewie/chewie.dart';
 import '../services/api_service.dart';
 
 class ReelsScreen extends StatefulWidget {
@@ -22,12 +23,15 @@ class _ReelsScreenState extends State<ReelsScreen> {
       future: _reelsFuture,
       builder: (context, snapshot) {
         if (!snapshot.hasData) return Center(child: CircularProgressIndicator());
-        // PageView for vertical scrolling like TikTok/Reels
+        final reels = snapshot.data!;
+
+        if (reels.isEmpty) return Center(child: Text("No Reels yet!"));
+
         return PageView.builder(
           scrollDirection: Axis.vertical,
-          itemCount: snapshot.data!.length,
+          itemCount: reels.length,
           itemBuilder: (context, index) {
-            return ReelPlayer(url: snapshot.data![index]['mediaUrl']);
+            return ReelItem(url: reels[index]['mediaUrl']);
           },
         );
       },
@@ -35,39 +39,53 @@ class _ReelsScreenState extends State<ReelsScreen> {
   }
 }
 
-class ReelPlayer extends StatefulWidget {
+class ReelItem extends StatefulWidget {
   final String url;
-  ReelPlayer({required this.url});
+  ReelItem({required this.url});
 
   @override
-  _ReelPlayerState createState() => _ReelPlayerState();
+  _ReelItemState createState() => _ReelItemState();
 }
 
-class _ReelPlayerState extends State<ReelPlayer> {
-  late VideoPlayerController _controller;
+class _ReelItemState extends State<ReelItem> {
+  VideoPlayerController? _videoController;
+  ChewieController? _chewieController;
 
   @override
   void initState() {
     super.initState();
-    _controller = VideoPlayerController.network(widget.url)
-      ..initialize().then((_) {
-        setState(() {});
-        _controller.play();
-        _controller.setLooping(true);
-      });
+    _initializePlayer();
+  }
+
+  Future<void> _initializePlayer() async {
+    _videoController = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+    await _videoController!.initialize();
+
+    _chewieController = ChewieController(
+      videoPlayerController: _videoController!,
+      autoPlay: true,
+      looping: true,
+      showControls: false,
+      aspectRatio: _videoController!.value.aspectRatio,
+    );
+
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _videoController?.dispose();
+    _chewieController?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return _controller.value.isInitialized
-        ? AspectRatio(aspectRatio: _controller.value.aspectRatio, child: VideoPlayer(_controller))
-        : Center(child: CircularProgressIndicator());
+    return Container(
+      color: Colors.black,
+      child: _chewieController != null && _chewieController!.videoPlayerController.value.isInitialized
+          ? Chewie(controller: _chewieController!)
+          : Center(child: CircularProgressIndicator(color: Colors.white)),
+    );
   }
 }
-
