@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../services/api_service.dart';
-import 'chat_screen.dart';
+import 'user_profile_screen.dart';
 
 class SearchScreen extends StatefulWidget {
   @override
@@ -166,15 +166,18 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
             ),
           ),
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => ChatScreen(
-                receiverId: user['_id'],
-                receiverName: user['username'],
+          onTap: () {
+            // Navigate to user profile instead of chat
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => UserProfileScreen(
+                  userId: user['_id'],
+                  username: user['username'],
+                ),
               ),
-            ),
-          ),
+            );
+          },
         );
       },
     );

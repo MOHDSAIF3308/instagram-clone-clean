@@ -11,6 +11,7 @@ import 'comments_screen.dart';
 import 'reels_screen.dart';
 import 'profile_screen.dart';
 import 'story_viewer_screen.dart';
+import 'user_profile_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   @override
@@ -352,50 +353,64 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildSuggestedUserItem(Map user) {
     final isFollowing = (user['followers'] as List?)?.contains(_myUserId) ?? false;
 
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 24,
-            backgroundImage: (user['profilePic'] != null && user['profilePic'] != "")
-                ? NetworkImage(user['profilePic'])
-                : null,
-            backgroundColor: Color(0xFF262626),
-            child: (user['profilePic'] == null || user['profilePic'] == "")
-                ? Icon(Icons.person, color: Colors.white54)
-                : null,
-          ),
-          SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  user['username'] ?? "User",
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-                ),
-                Text(
-                  "Suggested for you",
-                  style: TextStyle(color: Colors.white54, fontSize: 12),
-                ),
-              ],
+    return GestureDetector(
+      onTap: () {
+        // Navigate to user profile
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => UserProfileScreen(
+              userId: user['_id'],
+              username: user['username'],
             ),
           ),
-          TextButton(
-            onPressed: () async {
-              await ApiService.followUser(user['_id']);
-              _refresh();
-            },
-            child: Text(
-              isFollowing ? "Following" : "Follow",
-              style: TextStyle(
-                color: isFollowing ? Colors.white : Color(0xFF0095F6),
-                fontWeight: FontWeight.w600,
+        ).then((_) => _refresh());
+      },
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 24,
+              backgroundImage: (user['profilePic'] != null && user['profilePic'] != "")
+                  ? NetworkImage(user['profilePic'])
+                  : null,
+              backgroundColor: Color(0xFF262626),
+              child: (user['profilePic'] == null || user['profilePic'] == "")
+                  ? Icon(Icons.person, color: Colors.white54)
+                  : null,
+            ),
+            SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    user['username'] ?? "User",
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                  ),
+                  Text(
+                    "Suggested for you",
+                    style: TextStyle(color: Colors.white54, fontSize: 12),
+                  ),
+                ],
               ),
             ),
-          ),
-        ],
+            TextButton(
+              onPressed: () async {
+                await ApiService.followUser(user['_id']);
+                _refresh();
+              },
+              child: Text(
+                isFollowing ? "Following" : "Follow",
+                style: TextStyle(
+                  color: isFollowing ? Colors.white : Color(0xFF0095F6),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -492,14 +507,45 @@ class _PostItemState extends State<PostItem> with SingleTickerProviderStateMixin
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Row(
               children: [
-                CircleAvatar(
-                  radius: 16,
-                  backgroundImage: (pfp != "") ? NetworkImage(pfp) : null,
-                  backgroundColor: Color(0xFF262626),
-                  child: (pfp == "") ? Icon(Icons.person, size: 18, color: Colors.white54) : null,
+                GestureDetector(
+                  onTap: () {
+                    // Navigate to user profile
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => UserProfileScreen(
+                          userId: widget.post['user']['_id'],
+                          username: username,
+                        ),
+                      ),
+                    );
+                  },
+                  child: CircleAvatar(
+                    radius: 16,
+                    backgroundImage: (pfp != "") ? NetworkImage(pfp) : null,
+                    backgroundColor: Color(0xFF262626),
+                    child: (pfp == "") ? Icon(Icons.person, size: 18, color: Colors.white54) : null,
+                  ),
                 ),
                 SizedBox(width: 10),
-                Text(username, style: TextStyle(fontWeight: FontWeight.w600, color: Colors.white)),
+                GestureDetector(
+                  onTap: () {
+                    // Navigate to user profile
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => UserProfileScreen(
+                          userId: widget.post['user']['_id'],
+                          username: username,
+                        ),
+                      ),
+                    );
+                  },
+                  child: Text(
+                    username,
+                    style: TextStyle(fontWeight: FontWeight.w600, color: Colors.white),
+                  ),
+                ),
                 Spacer(),
                 Icon(Icons.more_vert, color: Colors.white),
               ],
